@@ -10,17 +10,26 @@ export async function apiRequest<T>(path: string, options: ApiOptions = {}): Pro
   const { token, headers, ...requestOptions } = options;
 
   let response: Response;
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 45000);
+
   try {
     response = await fetch(`${API_URL}${path}`, {
       ...requestOptions,
+      signal: controller.signal,
       headers: {
         'Content-Type': 'application/json',
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...(headers || {}),
       },
     });
-  } catch {
+  } catch (error) {
+    if (error instanceof Error && error.name === 'AbortError') {
+      throw new Error('The server took too long to respond. Please try again in a moment.');
+    }
     throw new Error('Cannot connect to the backend. Check your internet connection and try again.');
+  } finally {
+    clearTimeout(timeoutId);
   }
 
   let payload: any = null;
