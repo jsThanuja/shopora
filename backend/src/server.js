@@ -7,6 +7,8 @@ require("dotenv").config({ path: path.join(__dirname, "..", ".env") });
 
 const connectDB = require("./config/db");
 const healthRoutes = require("./routes/healthRoutes");
+const authRoutes = require("./routes/authRoutes");
+const plantRoutes = require("./routes/plantRoutes");
 const { notFound, errorHandler } = require("./middleware/errorHandler");
 
 const app = express();
@@ -20,10 +22,12 @@ app.use(express.urlencoded({ extended: true }));
 app.get("/", (req, res) => {
   res.status(200).json({
     success: true,
-    message: "Welcome to Shopora Backend!",
+    message: "Welcome to Green House Backend!",
   });
 });
 app.use("/api", healthRoutes);
+app.use("/api/auth", authRoutes);
+app.use("/api/plants", plantRoutes);
 
 // Error handling
 app.use(notFound);
@@ -36,7 +40,7 @@ const startServer = async () => {
     await connectDB();
 
     const server = app.listen(PORT, () => {
-      console.log(`Shopora backend is running on port ${PORT}`);
+      console.log(`Green House backend is running on port ${PORT}`);
       console.log(`Health check: http://localhost:${PORT}/api/health`);
     });
 

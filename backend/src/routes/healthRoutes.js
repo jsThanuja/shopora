@@ -5,7 +5,7 @@ const router = express.Router();
 router.get("/health", (req, res) => {
   res.status(200).json({
     success: true,
-    message: "Shopora backend is healthy",
+    message: "Green House backend is healthy",
     environment: process.env.NODE_ENV || "development",
   });
 });
