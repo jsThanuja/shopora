@@ -20,7 +20,7 @@ export async function apiRequest<T>(path: string, options: ApiOptions = {}): Pro
       },
     });
   } catch {
-    throw new Error('Cannot connect to the backend. Start the server on port 5000 and try again.');
+    throw new Error('Cannot connect to the backend. Check your internet connection and try again.');
   }
 
   let payload: any = null;

@@ -56,12 +56,9 @@ exports.register = async (req, res, next) => {
       password,
     });
 
-    const token = createToken(user._id);
-
     return res.status(201).json({
       success: true,
       message: 'Account created successfully.',
-      token,
       user: publicUser(user),
     });
   } catch (error) {
