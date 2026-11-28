@@ -1,7 +1,6 @@
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
-const nodemailer = require('nodemailer');
 const User = require('../models/User');
 const PendingRegistration = require('../models/PendingRegistration');
 
@@ -33,16 +32,56 @@ function validateRegistration(fullName, email, phone, password, confirmPassword)
   return null;
 }
 
-function createMailTransport() {
-  if (!process.env.SMTP_HOST || !process.env.SMTP_USER || !process.env.SMTP_PASS) {
-    throw new Error('Email service is not configured on the server.');
+async function sendVerificationEmail(to, otp) {
+  const apiKey = process.env.RESEND_API_KEY;
+  const from = process.env.EMAIL_FROM;
+
+  if (!apiKey) throw new Error('RESEND_API_KEY is not configured on the server.');
+  if (!from) throw new Error('EMAIL_FROM is not configured on the server.');
+
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 15000);
+  let response;
+
+  try {
+    response = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        from,
+        to: [to],
+        subject: 'Your Green House verification code',
+        text: `Your Green House verification code is ${otp}. It expires in 10 minutes.`,
+        html: `<p>Your Green House verification code is:</p><h2>${otp}</h2><p>This code expires in 10 minutes.</p>`,
+      }),
+      signal: controller.signal,
+    });
+  } catch (error) {
+    if (error instanceof Error && error.name === 'AbortError') {
+      throw new Error('The email provider did not respond within 15 seconds.');
+    }
+    throw error;
+  } finally {
+    clearTimeout(timeoutId);
   }
-  return nodemailer.createTransport({
-    host: process.env.SMTP_HOST,
-    port: Number(process.env.SMTP_PORT || 587),
-    secure: process.env.SMTP_SECURE === 'true',
-    auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
-  });
+
+  let result;
+  try {
+    result = await response.json();
+  } catch {
+    throw new Error('The email provider returned an invalid response.');
+  }
+
+  if (!response.ok) {
+    throw new Error(
+      typeof result?.message === 'string'
+        ? result.message
+        : `The email provider rejected the request (${response.status}).`
+    );
+  }
 }
 
 exports.sendRegistrationOtp = async (req, res, next) => {
@@ -78,14 +117,7 @@ exports.sendRegistrationOtp = async (req, res, next) => {
       { upsert: true, runValidators: true }
     );
 
-    const transporter = createMailTransport();
-    await transporter.sendMail({
-      from: process.env.EMAIL_FROM || process.env.SMTP_USER,
-      to: normalizedEmail,
-      subject: 'Your Green House verification code',
-      text: `Your Green House verification code is ${otp}. It expires in 10 minutes.`,
-      html: `<p>Your Green House verification code is:</p><h2>${otp}</h2><p>This code expires in 10 minutes.</p>`,
-    });
+    await sendVerificationEmail(normalizedEmail, otp);
 
     return res.status(200).json({
       success: true,
