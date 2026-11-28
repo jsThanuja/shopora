@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { AuthField } from '../components/AuthField';
 import { GreenHouseBrand } from '../components/ShoporaBrand';
@@ -15,10 +15,9 @@ export function GreenHouseRegisterScreen({ onLogin }: { onLogin: () => void }) {
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [otp, setOtp] = useState('');
-  const [otpSent, setOtpSent] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
+  const [successMessage, setSuccessMessage] = useState('');
 
   function validatePassword(value: string) {
     if (value.length < 8) return 'Password must be at least 8 characters.';
@@ -52,82 +51,69 @@ export function GreenHouseRegisterScreen({ onLogin }: { onLogin: () => void }) {
     return Object.keys(next).length === 0;
   }
 
-  async function handleSendOtp() {
+  async function handleCreateAccount() {
     if (!validateRegistration()) return;
 
     setLoading(true);
     try {
-      await apiRequest<{ success: true; message: string }>('/auth/send-otp', {
+      const response = await apiRequest<{ success: true; message: string }>('/auth/register', {
         method: 'POST',
         body: JSON.stringify({ fullName: fullName.trim(), email: email.trim(), phone: phone.trim(), password, confirmPassword }),
       });
-      setOtpSent(true);
-      setOtp('');
-      Alert.alert('Verification code sent', 'Enter the 6-digit code sent to your email.');
+      setSuccessMessage(response.message);
     } catch (error) {
-      setErrors({ general: error instanceof Error ? error.message : 'Unable to send verification code.' });
+      setErrors({ general: error instanceof Error ? error.message : 'Unable to create account.' });
     } finally {
       setLoading(false);
     }
   }
 
-  async function handleVerifyOtp() {
-    if (!/^\d{6}$/.test(otp)) {
-      setErrors({ otp: 'Enter the 6-digit verification code.' });
-      return;
-    }
-
-    setLoading(true);
-    try {
-      const response = await apiRequest<{ success: true; message: string }>('/auth/verify-otp', {
-        method: 'POST',
-        body: JSON.stringify({ email: email.trim(), otp }),
-      });
-      Alert.alert('Account created successfully', response.message, [{ text: 'Continue to login', onPress: onLogin }]);
-    } catch (error) {
-      setErrors({ general: error instanceof Error ? error.message : 'Unable to verify code.' });
-    } finally {
-      setLoading(false);
-    }
+  function handleContinueToSignIn() {
+    setSuccessMessage('');
+    onLogin();
   }
 
   const clear = (field: string) => setErrors((current) => ({ ...current, [field]: '', general: '' }));
 
   return (
-    <View style={styles.page}><StatusBar style="dark" />
+    <View style={styles.page}>
+      <StatusBar style="dark" />
+      <Modal
+        visible={Boolean(successMessage)}
+        transparent
+        animationType="fade"
+        onRequestClose={handleContinueToSignIn}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.successDialog} accessibilityViewIsModal>
+            <Text style={styles.successTitle}>Account created</Text>
+            <Text style={styles.successMessage}>{successMessage}</Text>
+            <Pressable
+              accessibilityRole="button"
+              onPress={handleContinueToSignIn}
+              style={({ pressed }) => [styles.button, styles.successButton, pressed && styles.pressed]}
+            >
+              <Text style={styles.buttonText}>Continue to sign in</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
           <View style={styles.card}>
             <GreenHouseBrand />
-            <Text style={styles.title}>{otpSent ? 'Verify your email' : 'Create account'}</Text>
-            <Text style={styles.subtitle}>{otpSent ? `Enter the 6-digit code sent to ${email.trim()}` : 'Start building your own green space'}</Text>
+            <Text style={styles.title}>Create account</Text>
+            <Text style={styles.subtitle}>Start building your own green space</Text>
             {errors.general ? <View style={styles.generalError}><Text style={styles.generalText}>{errors.general}</Text></View> : null}
 
-            {!otpSent ? (
-              <>
-                <AuthField label="Full name" value={fullName} onChangeText={(v) => { setFullName(v); clear('fullName'); }} placeholder="Your full name" autoCapitalize="words" textContentType="name" error={errors.fullName} />
-                <AuthField label="Email address" value={email} onChangeText={(v) => { setEmail(v); clear('email'); }} placeholder="you@example.com" keyboardType="email-address" autoCapitalize="none" autoCorrect={false} textContentType="emailAddress" error={errors.email} />
-                <AuthField label="Phone number" value={phone} onChangeText={(v) => { setPhone(v); clear('phone'); }} placeholder="+1 555 123 4567" keyboardType="phone-pad" textContentType="telephoneNumber" error={errors.phone} />
-                <AuthField label="Password" value={password} onChangeText={(v) => { setPassword(v); clear('password'); if (confirmPassword) clear('confirmPassword'); }} placeholder="8+ characters with upper, lower and number" autoCapitalize="none" textContentType="newPassword" isPassword error={errors.password} />
-                <AuthField label="Confirm password" value={confirmPassword} onChangeText={(v) => { setConfirmPassword(v); clear('confirmPassword'); }} placeholder="Re-enter your password" autoCapitalize="none" textContentType="newPassword" isPassword error={errors.confirmPassword} />
-                <Pressable accessibilityRole="button" onPress={handleSendOtp} disabled={loading} style={({ pressed }) => [styles.button, (pressed || loading) && styles.pressed]}>
-                  {loading ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.buttonText}>Send verification code</Text>}
-                </Pressable>
-              </>
-            ) : (
-              <>
-                <AuthField label="6-digit verification code" value={otp} onChangeText={(v) => { setOtp(v.replace(/[^0-9]/g, '').slice(0, 6)); clear('otp'); }} placeholder="123456" keyboardType="number-pad" textContentType="oneTimeCode" error={errors.otp} />
-                <Pressable accessibilityRole="button" onPress={handleVerifyOtp} disabled={loading} style={({ pressed }) => [styles.button, (pressed || loading) && styles.pressed]}>
-                  {loading ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.buttonText}>Verify and create account</Text>}
-                </Pressable>
-                <Pressable accessibilityRole="button" onPress={handleSendOtp} disabled={loading} style={styles.resendButton}>
-                  <Text style={styles.resendText}>Resend code</Text>
-                </Pressable>
-                <Pressable accessibilityRole="button" onPress={() => { setOtpSent(false); setOtp(''); }} style={styles.resendButton}>
-                  <Text style={styles.resendText}>Change email details</Text>
-                </Pressable>
-              </>
-            )}
+            <AuthField label="Full name" value={fullName} onChangeText={(v) => { setFullName(v); clear('fullName'); }} placeholder="Your full name" autoCapitalize="words" textContentType="name" error={errors.fullName} />
+            <AuthField label="Email address" value={email} onChangeText={(v) => { setEmail(v); clear('email'); }} placeholder="you@example.com" keyboardType="email-address" autoCapitalize="none" autoCorrect={false} textContentType="emailAddress" error={errors.email} />
+            <AuthField label="Phone number" value={phone} onChangeText={(v) => { setPhone(v); clear('phone'); }} placeholder="+1 555 123 4567" keyboardType="phone-pad" textContentType="telephoneNumber" error={errors.phone} />
+            <AuthField label="Password" value={password} onChangeText={(v) => { setPassword(v); clear('password'); if (confirmPassword) clear('confirmPassword'); }} placeholder="8+ characters with upper, lower and number" autoCapitalize="none" textContentType="newPassword" isPassword error={errors.password} />
+            <AuthField label="Confirm password" value={confirmPassword} onChangeText={(v) => { setConfirmPassword(v); clear('confirmPassword'); }} placeholder="Re-enter your password" autoCapitalize="none" textContentType="newPassword" isPassword error={errors.confirmPassword} />
+            <Pressable accessibilityRole="button" onPress={handleCreateAccount} disabled={loading} style={({ pressed }) => [styles.button, (pressed || loading) && styles.pressed]}>
+              {loading ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.buttonText}>Create account</Text>}
+            </Pressable>
 
             <View style={styles.switchRow}><Text style={styles.prompt}>Already have an account?</Text><Pressable onPress={onLogin}><Text style={styles.action}>Sign in</Text></Pressable></View>
           </View>
@@ -141,8 +127,12 @@ const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: '#F4F7F2' }, scroll: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', padding: 20 },
   card: { width: '100%', maxWidth: 440, backgroundColor: '#FFFFFF', borderRadius: 28, padding: 24, borderWidth: 1, borderColor: '#E4EADF' },
   title: { textAlign: 'center', color: colors.text, fontSize: 28, fontWeight: '800', marginTop: 24 }, subtitle: { textAlign: 'center', color: colors.textMuted, fontSize: 15, marginTop: 8, marginBottom: 22 },
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0, 0, 0, 0.4)', justifyContent: 'center', alignItems: 'center', padding: 24 },
+  successDialog: { width: '100%', maxWidth: 380, backgroundColor: '#FFFFFF', borderRadius: 20, padding: 24, alignItems: 'center', shadowColor: '#243126', shadowOffset: { width: 0, height: 12 }, shadowOpacity: 0.18, shadowRadius: 24, elevation: 10 },
+  successTitle: { color: colors.text, fontSize: 22, fontWeight: '800', textAlign: 'center' },
+  successMessage: { color: colors.textMuted, fontSize: 15, lineHeight: 22, textAlign: 'center', marginTop: 10 },
+  successButton: { width: '100%', paddingHorizontal: 16 },
   generalError: { backgroundColor: '#FFF0F0', borderRadius: 12, padding: 12, marginBottom: 14 }, generalText: { color: colors.error, textAlign: 'center', fontSize: 13 },
   button: { minHeight: 56, borderRadius: 14, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', marginTop: 4 }, pressed: { opacity: 0.82 }, buttonText: { color: '#FFFFFF', fontSize: 16, fontWeight: '800' },
-  resendButton: { alignItems: 'center', paddingVertical: 14 }, resendText: { color: colors.primary, fontSize: 14, fontWeight: '800' },
   switchRow: { flexDirection: 'row', justifyContent: 'center', marginTop: 12 }, prompt: { color: colors.textMuted, marginRight: 6 }, action: { color: colors.primary, fontWeight: '800' },
 });
