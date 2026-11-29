@@ -8,7 +8,7 @@
     "dev": "nodemon src/server.js",
     "seed": "node src/seedPlants.js",
     "check": "node --check src/server.js && node --check src/config/db.js && node --check src/routes/healthRoutes.js && node --check src/routes/authRoutes.js && node --check src/routes/plantRoutes.js && node --check src/controllers/authController.js && node --check src/middleware/auth.js && node --check src/models/User.js && node --check src/models/Plant.js",
-    "test": "node --check src/server.js"
+    "test": "node --test"
   },
   "keywords": [
     "green-house",

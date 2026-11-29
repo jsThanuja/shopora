@@ -9,6 +9,7 @@ const connectDB = async () => {
 
   try {
     const connection = await mongoose.connect(mongoUri, {
+      dbName: "shopora",
       serverSelectionTimeoutMS: 10000,
     });
 
