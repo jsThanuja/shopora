@@ -5,3 +5,9 @@ node_modules/
 .expo/
 dist/
 build/
+
+# IDE settings
+.idea/
+
+# TypeScript upgrader
+backend/.tsupgrader/
