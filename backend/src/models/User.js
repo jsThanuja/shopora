@@ -5,6 +5,9 @@ const userSchema = new mongoose.Schema(
   {
     fullName: { type: String, required: true, trim: true, maxlength: 80 },
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
+    emailVerified: { type: Boolean, default: false },
+    emailVerificationOtpHash: { type: String, select: false },
+    emailVerificationOtpExpiresAt: { type: Date, select: false },
     phone: { type: String, required: true, unique: true, trim: true },
     password: { type: String, required: true, minlength: 8, select: false },
   },
